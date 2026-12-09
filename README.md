@@ -46,7 +46,3 @@ Because this project loads external libraries (Three.js, Tone.js, Tailwind CSS) 
 * [Tone.js](https://tonejs.github.io/) - Interactive Web Audio & Synth Beats
 
 ---
-
-## 📄 License
-
-This project is open-source and available under the [MIT License](LICENSE).
