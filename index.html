@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HOOPS PRO 26 | Swipe Shootout</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <!-- 3D Arena Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- 2D Swipe Trail & Aim Arc Canvas Overlay -->
+    <canvas id="swipe-overlay" class="fixed inset-0 z-10 pointer-events-none"></canvas>
+
+    <!-- HUD Overlay Layer -->
+    <div id="hud-layer" class="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+
+        <!-- Top Broadcast Scorebug & Audio Controls -->
+        <div class="w-full flex items-start justify-between gap-2">
+            
+            <!-- Left: Shootout Score, Streak & Timer -->
+            <div class="scorebug-glass rounded-2xl px-3.5 py-2 sm:px-5 sm:py-2.5 flex items-center gap-3.5 sm:gap-6 pointer-events-auto">
+                <!-- Score -->
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-700 flex items-center justify-center font-sport font-bold text-sm sm:text-base shadow-lg border border-orange-300/40">
+                        PTS
+                    </div>
+                    <div>
+                        <div class="text-[10px] uppercase tracking-wider text-orange-400 font-bold leading-none">SCORE</div>
+                        <div id="home-score" class="font-sport text-2xl sm:text-3xl font-bold leading-tight text-white">00</div>
+                    </div>
+                </div>
+
+                <!-- Divider & Arcade Clock -->
+                <div class="flex flex-col items-center px-3 sm:px-4 border-x border-white/10">
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded bg-orange-500/20 border border-orange-500/40 text-[10px] font-bold text-orange-300 tracking-wider">ARCADE</span>
+                        <span id="game-clock" class="font-sport text-base sm:text-lg font-bold text-white tracking-wider">01:30</span>
+                    </div>
+                    <div class="mt-0.5 flex items-center gap-1.5">
+                        <span class="text-[10px] text-neutral-400 uppercase font-semibold">BEST</span>
+                        <span id="best-score" class="font-sport text-xs font-bold text-amber-400">00</span>
+                    </div>
+                </div>
+
+                <!-- Streak Multiplier -->
+                <div class="flex items-center gap-2.5">
+                    <div class="text-right">
+                        <div class="text-[10px] uppercase tracking-wider text-orange-400 font-bold leading-none">STREAK</div>
+                        <div id="streak-count" class="font-sport text-2xl sm:text-3xl font-bold leading-tight text-amber-400">0x</div>
+                    </div>
+                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-orange-600/30 to-neutral-900 flex items-center justify-center border border-orange-500/40">
+                        <svg class="w-5 h-5 text-orange-400" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M13.5 2c-1.2 3.1-3.8 4.9-5.7 7.4C6.1 11.6 5.5 14 6.4 16.5c.8 2.2 2.9 3.8 5.2 4.3-1.1-1.3-1.4-3.1-.7-4.7.6-1.4 1.9-2.3 2.6-3.7.4 1.6 1.6 2.8 1.8 4.4.2 1.3-.3 2.6-1.2 3.6 2.8-.6 5-3 5.4-5.9.5-3.4-1.4-6.7-3.6-9.2-.8-.9-1.6-2.1-2.4-3.3z"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Center Feedback Toast (Dynamic) -->
+            <div id="feedback-slot" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none"></div>
+
+            <!-- Right: Arena Audio & Reset Controls -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button id="btn-reset-round" title="Reset Shootout" class="scorebug-glass hover:border-orange-400/70 active:scale-95 transition rounded-xl p-2.5 sm:px-3.5 sm:py-2.5 flex items-center gap-2 text-xs font-semibold text-orange-100 cursor-pointer">
+                    <svg class="w-4 h-4 text-orange-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span class="hidden sm:inline">RESET</span>
+                </button>
+
+                <button id="btn-audio" title="Toggle Arena Beats & SFX" class="scorebug-glass hover:border-orange-400/70 active:scale-95 transition rounded-xl p-2.5 sm:px-3.5 sm:py-2.5 flex items-center gap-2 text-xs font-semibold text-orange-100 cursor-pointer">
+                    <svg id="icon-sound-on" class="w-4 h-4 text-orange-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    </svg>
+                    <svg id="icon-sound-off" class="w-4 h-4 text-neutral-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                    </svg>
+                    <span id="audio-label" class="hidden sm:inline">SOUND OFF</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Bottom FC Mobile Inspired Court Spot Selector & Swipe Prompt -->
+        <div class="w-full flex flex-col items-center gap-3 pb-2 sm:pb-4">
+            
+            <!-- Swipe Gesture Visual Prompt -->
+            <div id="swipe-prompt" class="flex flex-col items-center animate-swipe-hint pointer-events-none">
+                <div class="w-9 h-9 rounded-full bg-orange-500/20 border border-orange-400/60 flex items-center justify-center shadow-lg shadow-orange-500/30">
+                    <svg class="w-5 h-5 text-orange-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+                    </svg>
+                </div>
+                <span class="mt-1.5 px-3 py-0.5 rounded-full bg-black/65 border border-orange-500/30 font-sport text-[11px] font-bold tracking-widest uppercase text-orange-200">
+                    SWIPE UP ON BALL TO SHOOT
+                </span>
+            </div>
+
+            <!-- FC Mobile Style Tactical Spot Deck -->
+            <div class="scorebug-glass rounded-full p-1.5 flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+                <button data-spot="free-throw" class="spot-btn fc-pill-btn active px-3.5 py-2 sm:px-5 sm:py-2 rounded-full flex items-center gap-1.5 cursor-pointer">
+                    <span class="w-2 h-2 rounded-full bg-orange-400"></span>
+                    <span class="font-sport text-xs sm:text-sm font-bold tracking-wider text-white">FREE THROW</span>
+                    <span class="text-[10px] font-bold text-orange-400">+2</span>
+                </button>
+
+                <button data-spot="top-key" class="spot-btn fc-pill-btn px-3.5 py-2 sm:px-5 sm:py-2 rounded-full flex items-center gap-1.5 cursor-pointer">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span class="font-sport text-xs sm:text-sm font-bold tracking-wider text-white">TOP ARC</span>
+                    <span class="text-[10px] font-bold text-amber-400">+3</span>
+                </button>
+
+                <button data-spot="corner-three" class="spot-btn fc-pill-btn px-3.5 py-2 sm:px-5 sm:py-2 rounded-full flex items-center gap-1.5 cursor-pointer">
+                    <span class="w-2 h-2 rounded-full bg-orange-500"></span>
+                    <span class="font-sport text-xs sm:text-sm font-bold tracking-wider text-white">CORNER 3</span>
+                    <span class="text-[10px] font-bold text-orange-400">+3</span>
+                </button>
+
+                <button data-spot="dynamic" class="spot-btn fc-pill-btn px-3.5 py-2 sm:px-5 sm:py-2 rounded-full flex items-center gap-1.5 cursor-pointer">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span class="font-sport text-xs sm:text-sm font-bold tracking-wider text-white">MOVING</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Start / Arena Entry Modal -->
+    <div id="start-overlay" class="fixed inset-0 z-40 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="scorebug-glass max-w-md w-full rounded-3xl p-6 sm:p-8 text-center border border-orange-500/40 relative overflow-hidden">
+            <div class="absolute -top-24 -right-24 w-48 h-48 bg-orange-600/25 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-300 text-xs font-bold tracking-widest uppercase mb-4">
+                <span>PURE ARCADE SHOOTOUT</span>
+            </div>
+            <h1 class="font-sport text-3xl sm:text-4xl font-extrabold tracking-tight text-white mb-2">
+                HOOPS SWIPE <span class="text-orange-500">26</span>
+            </h1>
+            <p class="text-neutral-300 text-sm leading-relaxed mb-6">
+                No defenders, just pure touch. Drag and flick the basketball toward the glowing orange rim with realistic arc physics and stadium beats.
+            </p>
+            <div class="grid grid-cols-3 gap-2 mb-6 text-left bg-black/40 p-3 rounded-2xl border border-white/10">
+                <div>
+                    <div class="text-[10px] text-orange-400 font-bold uppercase">AIM</div>
+                    <div class="text-xs text-neutral-200 font-semibold">Swipe Direction</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-orange-400 font-bold uppercase">POWER</div>
+                    <div class="text-xs text-neutral-200 font-semibold">Swipe Speed/Len</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-orange-400 font-bold uppercase">SWISH</div>
+                    <div class="text-xs text-neutral-200 font-semibold">2x Streak Bonus</div>
+                </div>
+            </div>
+            <button id="btn-start-match" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-orange-600 via-orange-500 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white font-sport font-bold text-lg tracking-wider shadow-lg shadow-orange-600/40 active:scale-98 transition cursor-pointer animate-orange-pulse">
+                ENTER ARENA & PLAY
+            </button>
+        </div>
+    </div>
+
+    <!-- Script File -->
+    <script src="script.js"></script>
+</body>
+</html>
