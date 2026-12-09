@@ -1,0 +1,94 @@
+:root {
+    --brand-orange: #FF5500;
+    --brand-amber: #FF8C00;
+    --brand-glow: rgba(255, 85, 0, 0.55);
+}
+
+* {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+}
+
+body, html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: #090a0d;
+    font-family: 'Inter', sans-serif;
+    color: #ffffff;
+}
+
+.font-sport {
+    font-family: 'Chakra Petch', sans-serif;
+}
+
+#canvas-container {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    cursor: grab;
+}
+
+#canvas-container:active {
+    cursor: grabbing;
+}
+
+/* Broadcast Scorebug Styling */
+.scorebug-glass {
+    background: linear-gradient(135deg, rgba(20, 22, 26, 0.86) 0%, rgba(12, 13, 16, 0.94) 100%);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 115, 0, 0.35);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* FC Mobile Style Tactical Spot Buttons */
+.fc-pill-btn {
+    background: radial-gradient(circle at 30% 25%, rgba(45, 48, 56, 0.9), rgba(16, 18, 22, 0.92));
+    border: 1.5px solid rgba(255, 136, 0, 0.35);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5), inset 0 1px 3px rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(8px);
+    transition: transform 0.1s ease, border-color 0.15s, box-shadow 0.15s;
+}
+
+.fc-pill-btn:active, .fc-pill-btn.active {
+    transform: scale(0.94);
+    border-color: #FF6B00;
+    background: linear-gradient(135deg, rgba(255, 85, 0, 0.35), rgba(20, 22, 26, 0.92));
+    box-shadow: 0 0 18px rgba(255, 107, 0, 0.6);
+}
+
+@keyframes pulseGlow {
+    0%, 100% { box-shadow: 0 0 15px rgba(255, 94, 0, 0.4); }
+    50% { box-shadow: 0 0 28px rgba(255, 140, 0, 0.85); }
+}
+
+.animate-orange-pulse {
+    animation: pulseGlow 2.2s infinite ease-in-out;
+}
+
+@keyframes swipeHintFloat {
+    0%, 100% { transform: translateY(0px); opacity: 0.85; }
+    50% { transform: translateY(-10px); opacity: 1; }
+}
+
+.animate-swipe-hint {
+    animation: swipeHintFloat 1.6s infinite ease-in-out;
+}
+
+@keyframes bannerPop {
+    0% { transform: translate(-50%, -18px) scale(0.85); opacity: 0; }
+    18% { transform: translate(-50%, 0) scale(1.05); opacity: 1; }
+    82% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+    100% { transform: translate(-50%, -10px) scale(0.95); opacity: 0; }
+}
+
+.feedback-banner {
+    animation: bannerPop 1.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
