@@ -1,0 +1,19 @@
+{
+"name": "HOOPS SWIPE 26",
+"short_name": "Hoops Swipe",
+"description": "Pure Arcade 3D Basketball Swipe Shootout with stadium beats and realistic arc physics.",
+"start_url": "./index.html",
+"display": "standalone",
+"orientation": "any",
+"background_color": "#090a0d",
+"theme_color": "#FF5500",
+"categories": ["games", "sports"],
+"icons": [
+{
+"src": "./icon.svg",
+"sizes": "any",
+"type": "image/svg+xml",
+"purpose": "any maskable"
+}
+]
+}
