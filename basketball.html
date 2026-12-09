@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HOOPS PRO 26 | Swipe Shootout</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --brand-orange: #FF5500;
+            --brand-amber: #FF8C00;
+            --brand-glow: rgba(255, 85, 0, 0.55);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #090a0d;
+            font-family: 'Inter', sans-serif;
+            color: #ffffff;
+        }
+
+        .font-sport {
+            font-family: 'Chakra Petch', sans-serif;
+        }
+
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            cursor: grab;
+        }
+
+        #canvas-container:active {
+            cursor: grabbing;
+        }
+
+        /* Broadcast Scorebug Styling */
+        .scorebug-glass {
+            background: linear-gradient(135deg, rgba(20, 22, 26, 0.86) 0%, rgba(12, 13, 16, 0.94) 100%);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 115, 0, 0.35);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        }
+
+        /* FC Mobile Style Tactical Spot Buttons */
+        .fc-pill-btn {
+            background: radial-gradient(circle at 30% 25%, rgba(45, 48, 56, 0.9), rgba(16, 18, 22, 0.92));
+            border: 1.5px solid rgba(255, 136, 0, 0.35);
+            box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5), inset 0 1px 3px rgba(255, 255, 255, 0.14);
+            backdrop-filter: blur(8px);
+            transition: transform 0.1s ease, border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .fc-pill-btn:active, .fc-pill-btn.active {
+            transform: scale(0.94);
+            border-color: #FF6B00;
+            background: linear-gradient(135deg, rgba(255, 85, 0, 0.35), rgba(20, 22, 26, 0.92));
+            box-shadow: 0 0 18px rgba(255, 107, 0, 0.6);
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 15px rgba(255, 94, 0, 0.4); }
+            50% { box-shadow: 0 0 28px rgba(255, 140, 0, 0.85); }
+        }
+
+        .animate-orange-pulse {
+            animation: pulseGlow 2.2s infinite ease-in-out;
+        }
+
+        @keyframes swipeHintFloat {
+            0%, 100% { transform: translateY(0px); opacity: 0.85; }
+            50% { transform: translateY(-10px); opacity: 1; }
+        }
+
+        .animate-swipe-hint {
+            animation: swipeHintFloat 1.6s infinite ease-in-out;
+        }
+
+        @keyframes bannerPop {
+            0% { transform: translate(-50%, -18px) scale(0.85); opacity: 0; }
+            18% { transform: translate(-50%, 0) scale(1.05); opacity: 1; }
+            82% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -10px) scale(0.95); opacity: 0; }
+        }
+
+        .feedback-banner {
+            animation: bannerPop 1.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Arena Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- 2D Swipe Trail & Aim Arc Canvas Overlay -->
+    <canvas id="swipe-overlay" class="fixed inset-0 z-10 pointer-events-none"></canvas>
+
+    <!-- HUD Overlay Layer -->
+    <div id="hud-layer" class="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+
+        <!-- Top Broadcast Scorebug & Audio Controls -->
+        <div class="w-full flex items-start justify-between gap-2">
+            
+            <!-- Left: Shootout Score, Streak & Timer -->
+            <div class="scorebug-glass rounded-2xl px-3.5 py-2 sm:px-5 sm:py-2.5 flex items-center gap-3.5 sm:gap-6 pointer-events-auto">
+                <!-- Score -->
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-orange-500 to-amber-700 flex items-center justify-center font-sport font-bold text-sm sm:text-base shadow-lg border border-orange-300/40">
+                        PTS
+                    </div>
+                    <div>
+                        <div class="text-[10px] uppercase tracking-wider text-orange-400 font-bold leading-none">SCORE</div>
+                        <div id="home-score" class="font-sport text-2xl sm:text-3xl font-bold leading-tight text-white">00</div>
+                    </div>
+                </div>
+
+                <!-- Divider & Arcade Clock -->
+                <div class="flex flex-col items-center px-3 sm:px-4 border-x border-white/10">
+                    <div class="flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded bg-orange-500/20 border border-orange-500/40 text-[10px] font-bold text-orange-300 tracking-wider">ARCADE</span>
+                        <span id="game-clock" class="font-sport text-base sm:text-lg font-bold text-white tracking-wider">01:30</span>
+                    </div>
+                    <div class="mt-0.5 flex items-center gap-1.5">
+                        <span class="text-[10px] text-neutral-400 uppercase font-semibold">BEST</span>
+                        <span id="best-score" class="font-sport text-xs font-bold text-amber-400">00</span>
+                    </div>
+                </div>
+
+                <!-- Streak Multiplier -->
+                <div class="flex items-center gap-2.5">
+                    <div class="text-right">
+                        <div class="text-[10px] uppercase tracking-wider text-orange-400 font-bold leading-none">STREAK</div>
+                        <div id="streak-count" class="font-sport text-2xl sm:text-3xl font-bold leading-tight text-amber-400">0x</div>
+                    </div>
+                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-br from-orange-600/30 to-neutral-900 flex items-center justify-center border border-orange-500/40">
+                        <svg class="w-5 h-5 text-orange-400" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M13.5 2c-1.2 3.1-3.8 4.9-5.7 7.4C6.1 11.6 5.5 14 6.4 16.5c.8 2.2 2.9 3.8 5.2 4.3-1.1-1.3-1.4-3.1-.7-4.7.6-1.4 1.9-2.3 2.6-3.7.4 1.6 1.6 2.8 1.8 4.4.2 1.3-.3 2.6-1.2 3.6 2.8-.6 5-3 5.4-5.9.5-3.4-1.4-6.7-3.6-9.2-.8-.9-1.6-2.1-2.4-3.3z"/>
+                        </svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Center Feedback Toast (Dynamic) -->
+            <div id="feedback-slot" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 pointer-events-none"></div>
+
+            <!-- Right: Arena Audio & Reset Controls -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button id="btn-reset-round" title="Reset Shootout" class="scorebug-glass hover:border-orange-400/70 active:scale-95 transition rounded-xl p-2.5 sm:px-3.5 sm:py-2.5 flex items-center gap-2 text-xs font-semibold text-orange-100 cursor-pointer">
+                    <svg class="w-4 h-4 text-orange-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    <span class="hidden sm:inline">RESET</span>
+                </button>
+
+                <button id="btn-audio" title="Toggle Arena Beats & SFX" class="scorebug-glass hover:border-orange-400/70 active:scale-95 transition rounded-xl p-2.5 sm:px-3.5 sm:py-2.5 flex items-center gap-2 text-xs font-semibold text-orange-100 cursor-pointer">
+                    <svg id="icon-sound-on" class="w-4 h-4 text-orange-400 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                    </svg>
+                    <svg id="icon-sound-off" class="w-4 h-4 text-neutral-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2" />
+                    </svg>
+                    <span id="audio-label" class="hidden sm:inline">SOUND OFF</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Bottom FC Mobile Inspired Court Spot Selector & Swipe Prompt -->
+        <div class="w-full flex flex-col items-center gap-3 pb-2 sm:pb-4">
+            
+            <!-- Swipe Gesture Visual Prompt (Fades out once user starts swiping) -->
+            <div id="swipe-prompt" class="flex flex-col items-center animate-swipe-hint pointer-events-none">
+                <div class="w-9 h-9 rounded-full bg-orange-500/20 border border-orange-400/60 flex items-center justify-center shadow-lg shadow-orange-500/30">
+                    <svg class="w-5 h-5 text-orange-300" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+                    </svg>
+                </div>
+                <span class="mt-1.5 px-3 py-0.5 rounded-full bg-black/65 border border-orange-500/30 font-sport text-[11px] font-bold tracking-widest uppercase text-orange-200">
+                    SWIPE UP ON BALL TO SHOOT
+                </span>
+            </div>
+
+            <!-- FC Mobile Style Tactical Spot Deck -->
+            <div class="scorebug-glass rounded-full p-1.5 flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+                <button data-spot="free-throw" class="spot-btn fc-pill-btn active px-3.5 py-2 sm:px-5 sm:py-2 rounded-full flex items-center gap-1.5 cursor-pointer">
+                    <span class="w-2 h-2 rounded-full bg-orange-400"></span>
+                    <span class="font-sport text-xs sm:text-sm font-bold tracking-wider text-white">FREE THROW</span>
+                    <span class="text-[10px] font-bold text-orange-400">+2</span>
+                </button>
+
+                <button data-spot="top-key" class="spot-btn fc-pill-btn px-3.5 py-2 sm:px-5 sm:py-2 rounded-full flex items-center gap-1.5 cursor-pointer">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span class="font-sport text-xs sm:text-sm font-bold tracking-wider text-white">TOP ARC</span>
+                    <span class="text-[10px] font-bold text-amber-400">+3</span>
+                </button>
+
+                <button data-spot="corner-three" class="spot-btn fc-pill-btn px-3.5 py-2 sm:px-5 sm:py-2 rounded-full flex items-center gap-1.5 cursor-pointer">
+                    <span class="w-2 h-2 rounded-full bg-orange-500"></span>
+                    <span class="font-sport text-xs sm:text-sm font-bold tracking-wider text-white">CORNER 3</span>
+                    <span class="text-[10px] font-bold text-orange-400">+3</span>
+                </button>
+
+                <button data-spot="dynamic" class="spot-btn fc-pill-btn px-3.5 py-2 sm:px-5 sm:py-2 rounded-full flex items-center gap-1.5 cursor-pointer">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    <span class="font-sport text-xs sm:text-sm font-bold tracking-wider text-white">MOVING</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Start / Arena Entry Modal -->
+    <div id="start-overlay" class="fixed inset-0 z-40 bg-black/75 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="scorebug-glass max-w-md w-full rounded-3xl p-6 sm:p-8 text-center border border-orange-500/40 relative overflow-hidden">
+            <div class="absolute -top-24 -right-24 w-48 h-48 bg-orange-600/25 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-300 text-xs font-bold tracking-widest uppercase mb-4">
+                <span>PURE ARCADE SHOOTOUT</span>
+            </div>
+            <h1 class="font-sport text-3xl sm:text-4xl font-extrabold tracking-tight text-white mb-2">
+                HOOPS SWIPE <span class="text-orange-500">26</span>
+            </h1>
+            <p class="text-neutral-300 text-sm leading-relaxed mb-6">
+                No defenders, just pure touch. Drag and flick the basketball toward the glowing orange rim with realistic arc physics and stadium beats.
+            </p>
+            <div class="grid grid-cols-3 gap-2 mb-6 text-left bg-black/40 p-3 rounded-2xl border border-white/10">
+                <div>
+                    <div class="text-[10px] text-orange-400 font-bold uppercase">AIM</div>
+                    <div class="text-xs text-neutral-200 font-semibold">Swipe Direction</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-orange-400 font-bold uppercase">POWER</div>
+                    <div class="text-xs text-neutral-200 font-semibold">Swipe Speed/Len</div>
+                </div>
+                <div>
+                    <div class="text-[10px] text-orange-400 font-bold uppercase">SWISH</div>
+                    <div class="text-xs text-neutral-200 font-semibold">2x Streak Bonus</div>
+                </div>
+            </div>
+            <button id="btn-start-match" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-orange-600 via-orange-500 to-amber-500 hover:from-orange-500 hover:to-amber-400 text-white font-sport font-bold text-lg tracking-wider shadow-lg shadow-orange-600/40 active:scale-98 transition cursor-pointer animate-orange-pulse">
+                ENTER ARENA & PLAY
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * HOOPS SWIPE 26 - SOLO HOOP & FLICK PHYSICS ENGINE
+         * - Pure hoop-and-ball experience (no player avatars)
+         * - Responsive touch & mouse swipe-to-shoot trajectory calculator
+         * - Real-time glowing aim arc & 2D swipe ribbon feedback
+         * - Tone.js motivational stadium synth groove + net swish & rim clank foley
+         */
+
+        // ==========================================
+        // 1. PROCEDURAL AUDIO ENGINE (Tone.js)
+        // ==========================================
+        class ArenaAudioEngine {
+            constructor() {
+                this.isPlaying = false;
+                this.initialized = false;
+            }
+
+            async init() {
+                if (this.initialized) return;
+                await Tone.start();
+
+                const reverb = new Tone.Reverb({ decay: 2.2, wet: 0.25 }).toDestination();
+
+                this.kick = new Tone.MembraneSynth({
+                    pitchDecay: 0.04,
+                    octaves: 5,
+                    oscillator: { type: 'sine' },
+                    envelope: { attack: 0.001, decay: 0.25, sustain: 0.01, release: 0.2 }
+                }).toDestination();
+                this.kick.volume.value = -6;
+
+                this.snare = new Tone.NoiseSynth({
+                    noise: { type: 'white' },
+                    envelope: { attack: 0.002, decay: 0.14, sustain: 0 }
+                }).connect(reverb);
+                this.snare.volume.value = -12;
+
+                this.lead = new Tone.PolySynth(Tone.Synth, {
+                    oscillator: { type: 'sawtooth' },
+                    envelope: { attack: 0.02, decay: 0.2, sustain: 0.3, release: 0.4 }
+                }).connect(reverb);
+                this.lead.volume.value = -15;
+
+                this.bass = new Tone.MonoSynth({
+                    oscillator: { type: 'triangle' },
+                    envelope: { attack: 0.01, decay: 0.3, sustain: 0.4, release: 0.2 }
+                }).toDestination();
+                this.bass.volume.value = -10;
+
+                this.bounceSynth = new Tone.MembraneSynth({
+                    pitchDecay: 0.03,
+                    octaves: 3,
+                    envelope: { attack: 0.001, decay: 0.11, sustain: 0, release: 0.05 }
+                }).toDestination();
+                this.bounceSynth.volume.value = -9;
+
+                this.swishSynth = new Tone.NoiseSynth({
+                    noise: { type: 'pink' },
+                    envelope: { attack: 0.02, decay: 0.32, sustain: 0 }
+                }).connect(reverb);
+                this.swishSynth.volume.value = -6;
+
+                Tone.Transport.bpm.value = 122;
+
+                let step = 0;
+                const chordProgression = [
+                    ['D4', 'F4', 'A4'],
+                    ['Bb3', 'D4', 'F4'],
+                    ['F4', 'A4', 'C5'],
+                    ['C4', 'E4', 'G4']
+                ];
+                const bassNotes = ['D2', 'Bb1', 'F2', 'C2'];
+
+                this.loop = new Tone.Loop((time) => {
+                    const bar = Math.floor(step / 8) % 4;
+                    const beatInBar = step % 8;
+
+                    if (beatInBar % 2 === 0) {
+                        this.kick.triggerAttackRelease('C1', '8n', time);
+                    }
+                    if (beatInBar === 2 || beatInBar === 6) {
+                        this.snare.triggerAttackRelease('16n', time);
+                    }
+                    if (beatInBar === 0 || beatInBar === 3 || beatInBar === 6) {
+                        this.lead.triggerAttackRelease(chordProgression[bar], '16n', time);
+                    }
+                    if (beatInBar % 2 === 0) {
+                        this.bass.triggerAttackRelease(bassNotes[bar], '8n', time);
+                    }
+                    step++;
+                }, '8n');
+
+                this.initialized = true;
+            }
+
+            async toggle() {
+                if (!this.initialized) await this.init();
+                if (this.isPlaying) {
+                    Tone.Transport.pause();
+                    this.isPlaying = false;
+                } else {
+                    Tone.Transport.start();
+                    this.loop.start(0);
+                    this.isPlaying = true;
+                }
+                this.updateUI();
+            }
+
+            async start() {
+                if (!this.initialized) await this.init();
+                if (!this.isPlaying) {
+                    Tone.Transport.start();
+                    this.loop.start(0);
+                    this.isPlaying = true;
+                }
+                this.updateUI();
+            }
+
+            playWhoosh() {
+                if (this.initialized && this.isPlaying) {
+                    this.snare.triggerAttackRelease('32n');
+                }
+            }
+
+            playBounce() {
+                if (this.initialized && this.isPlaying) {
+                    this.bounceSynth.triggerAttackRelease('G2', '32n');
+                }
+            }
+
+            playSwish() {
+                if (this.initialized && this.isPlaying) {
+                    this.swishSynth.triggerAttackRelease('8n');
+                    this.lead.triggerAttackRelease(['D5', 'F#5', 'A5'], '8n');
+                }
+            }
+
+            playRimClank() {
+                if (this.initialized && this.isPlaying) {
+                    this.kick.triggerAttackRelease('A2', '16n');
+                }
+            }
+
+            updateUI() {
+                const iconOn = document.getElementById('icon-sound-on');
+                const iconOff = document.getElementById('icon-sound-off');
+                const label = document.getElementById('audio-label');
+                if (this.isPlaying) {
+                    iconOn.classList.remove('hidden');
+                    iconOff.classList.add('hidden');
+                    label.textContent = 'ARENA BEATS ON';
+                    label.classList.add('text-orange-400');
+                } else {
+                    iconOn.classList.add('hidden');
+                    iconOff.classList.remove('hidden');
+                    label.textContent = 'SOUND OFF';
+                    label.classList.remove('text-orange-400');
+                }
+            }
+        }
+
+        const arenaAudio = new ArenaAudioEngine();
+
+        // ==========================================
+        // 2. THREE.JS ARENA & HOOP ENVIRONMENT
+        // ==========================================
+        const container = document.getElementById('canvas-container');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x090a0d);
+        scene.fog = new THREE.FogExp2(0x090a0d, 0.016);
+
+        const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 150);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.18;
+        container.appendChild(renderer.domElement);
+
+        // Warm Orange & Broadcast Arena Lighting
+        const ambientLight = new THREE.AmbientLight(0xffdfb8, 0.48);
+        scene.add(ambientLight);
+
+        const mainSpot = new THREE.SpotLight(0xfff4e6, 1.85);
+        mainSpot.position.set(0, 22, 8);
+        mainSpot.angle = Math.PI / 3;
+        mainSpot.penumbra = 0.45;
+        mainSpot.castShadow = true;
+        mainSpot.shadow.mapSize.width = 2048;
+        mainSpot.shadow.mapSize.height = 2048;
+        mainSpot.shadow.bias = -0.0005;
+        scene.add(mainSpot);
+
+        const orangeRimLight = new THREE.PointLight(0xff5500, 1.5, 36);
+        orangeRimLight.position.set(-10, 8, -8);
+        scene.add(orangeRimLight);
+
+        const warmFillLight = new THREE.PointLight(0xff9933, 1.2, 36);
+        warmFillLight.position.set(10, 8, 6);
+        scene.add(warmFillLight);
+
+        // Procedural Hardwood Floor Texture
+        function createHardwoodTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#c88344';
+            ctx.fillRect(0, 0, 1024, 1024);
+
+            const plankH = 32;
+            for (let y = 0; y < 1024; y += plankH) {
+                const shade = (Math.random() - 0.5) * 18;
+                ctx.fillStyle = `rgb(${202 + shade}, ${130 + shade * 0.7}, ${66 + shade * 0.4})`;
+                ctx.fillRect(0, y, 1024, plankH - 1);
+
+                ctx.fillStyle = 'rgba(92, 48, 16, 0.35)';
+                ctx.fillRect(0, y + plankH - 1, 1024, 1);
+
+                const offset = (y * 3) % 256;
+                for (let x = offset; x < 1024; x += 256) {
+                    ctx.fillRect(x, y, 2, plankH);
+                }
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            texture.wrapS = THREE.RepeatWrapping;
+            texture.wrapT = THREE.RepeatWrapping;
+            texture.repeat.set(4, 4);
+            return texture;
+        }
+
+        // Half-Court Orientation: Hoop at North (z = -9.5), Shooter facing -Z
+        const courtW = 18;
+        const courtL = 24;
+        const courtMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(courtW, 0.4, courtL),
+            new THREE.MeshStandardMaterial({
+                map: createHardwoodTexture(),
+                roughness: 0.22,
+                metalness: 0.08
+            })
+        );
+        courtMesh.position.set(0, -0.2, -1);
+        courtMesh.receiveShadow = true;
+        scene.add(courtMesh);
+
+        // Arena Apron
+        const apronMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(28, 0.36, 32),
+            new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.85 })
+        );
+        apronMesh.position.set(0, -0.22, -1);
+        apronMesh.receiveShadow = true;
+        scene.add(apronMesh);
+
+        // Court Lines & Painted Orange Key
+        function buildCourtLines() {
+            const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const keyMat = new THREE.MeshStandardMaterial({
+                color: 0xe65100,
+                roughness: 0.3,
+                polygonOffset: true,
+                polygonOffsetFactor: -1
+            });
+
+            // Painted Key
+            const keyMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.9, 5.8), keyMat);
+            keyMesh.rotation.x = -Math.PI / 2;
+            keyMesh.position.set(0, 0.01, -8.1);
+            scene.add(keyMesh);
+
+            // Free Throw Circle
+            const ftRing = new THREE.RingGeometry(1.75, 1.88, 48);
+            const ftMesh = new THREE.Mesh(ftRing, lineMat);
+            ftMesh.rotation.x = -Math.PI / 2;
+            ftMesh.position.set(0, 0.015, -5.2);
+            scene.add(ftMesh);
+
+            // Three-Point Arc
+            const threeArc = new THREE.RingGeometry(6.75, 6.9, 64, 1, Math.PI * 0.04, Math.PI * 0.92);
+            const threeMesh = new THREE.Mesh(threeArc, lineMat);
+            threeMesh.rotation.x = -Math.PI / 2;
+            threeMesh.position.set(0, 0.015, -9.5);
+            scene.add(threeMesh);
+
+            // Orange Neon Court Perimeter
+            const borderEdges = new THREE.LineSegments(
+                new THREE.EdgesGeometry(new THREE.BoxGeometry(courtW, 0.05, courtL)),
+                new THREE.LineBasicMaterial({ color: 0xff6b00 })
+            );
+            borderEdges.position.set(0, 0.02, -1);
+            scene.add(borderEdges);
+
+            // Back Stadium Bleachers & Glowing LED Ribbon
+            const ledBoard = new THREE.Mesh(
+                new THREE.BoxGeometry(26, 0.85, 0.4),
+                new THREE.MeshBasicMaterial({ color: 0xff5500 })
+            );
+            ledBoard.position.set(0, 2.2, -15.2);
+            scene.add(ledBoard);
+
+            const standMat = new THREE.MeshStandardMaterial({ color: 0x16181d, roughness: 0.9 });
+            for (let i = 0; i < 5; i++) {
+                const tier = new THREE.Mesh(new THREE.BoxGeometry(30, 0.8, 2.2), standMat);
+                tier.position.set(0, 0.6 + i * 0.85, -16.5 - i * 1.6);
+                scene.add(tier);
+            }
+        }
+        buildCourtLines();
+
+        // ==========================================
+        // 3. DETAILED BASKETBALL HOOP & RIM
+        // ==========================================
+        const HOOP_POS = new THREE.Vector3(0, 3.05, -9.5);
+        const RIM_RADIUS = 0.48;
+        let netMesh;
+        let rimGroup;
+
+        function createBasketballHoop() {
+            rimGroup = new THREE.Group();
+
+            const metalMat = new THREE.MeshStandardMaterial({ color: 0x1e2026, roughness: 0.4, metalness: 0.65 });
+            const orangePadMat = new THREE.MeshStandardMaterial({ color: 0xff5500, roughness: 0.45 });
+
+            // Stanchion Post
+            const stanchion = new THREE.Mesh(new THREE.BoxGeometry(1.2, 3.7, 1.4), orangePadMat);
+            stanchion.position.set(0, 1.85, -12.4);
+            stanchion.castShadow = true;
+            rimGroup.add(stanchion);
+
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 2.3), metalMat);
+            arm.position.set(0, 3.45, -11.2);
+            arm.rotation.x = -0.14;
+            rimGroup.add(arm);
+
+            // Tempered Glass Backboard
+            const boardGeo = new THREE.BoxGeometry(2.15, 1.35, 0.1);
+            const boardMat = new THREE.MeshPhysicalMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.36,
+                roughness: 0.08,
+                metalness: 0.1
+            });
+            const backboard = new THREE.Mesh(boardGeo, boardMat);
+            backboard.position.set(0, 3.45, -10.12);
+            rimGroup.add(backboard);
+
+            // Orange Backboard Frame
+            const frameEdges = new THREE.LineSegments(
+                new THREE.EdgesGeometry(boardGeo),
+                new THREE.LineBasicMaterial({ color: 0xff7700 })
+            );
+            frameEdges.position.copy(backboard.position);
+            rimGroup.add(frameEdges);
+
+            // Shooter's Square
+            const sqEdges = new THREE.LineSegments(
+                new THREE.EdgesGeometry(new THREE.BoxGeometry(0.68, 0.52, 0.12)),
+                new THREE.LineBasicMaterial({ color: 0xffffff })
+            );
+            sqEdges.position.set(0, 3.3, -10.1);
+            rimGroup.add(sqEdges);
+
+            // Breakaway Orange Rim
+            const rimGeo = new THREE.TorusGeometry(RIM_RADIUS, 0.036, 16, 40);
+            const rimMat = new THREE.MeshStandardMaterial({ color: 0xff4500, roughness: 0.28, metalness: 0.55 });
+            const rim = new THREE.Mesh(rimGeo, rimMat);
+            rim.rotation.x = Math.PI / 2;
+            rim.position.copy(HOOP_POS);
+            rim.castShadow = true;
+            rimGroup.add(rim);
+
+            // Nylon Net
+            const netGeo = new THREE.CylinderGeometry(0.45, 0.29, 0.62, 18, 5, true);
+            const netMat = new THREE.MeshBasicMaterial({
+                color: 0xf8fafc,
+                wireframe: true,
+                transparent: true,
+                opacity: 0.88
+            });
+            netMesh = new THREE.Mesh(netGeo, netMat);
+            netMesh.position.set(HOOP_POS.x, HOOP_POS.y - 0.31, HOOP_POS.z);
+            rimGroup.add(netMesh);
+
+            scene.add(rimGroup);
+        }
+        createBasketballHoop();
+
+        // ==========================================
+        // 4. REALISTIC TEXTURED BASKETBALL & AIM ARC
+        // ==========================================
+        function createBasketballTexture() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 256;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#e85d04';
+            ctx.fillRect(0, 0, 512, 256);
+
+            // Pebble grain dots
+            ctx.fillStyle = 'rgba(120, 35, 0, 0.22)';
+            for (let i = 0; i < 2400; i++) {
+                ctx.fillRect(Math.random() * 512, Math.random() * 256, 2, 2);
+            }
+
+            // Classic Black Basketball Seams
+            ctx.strokeStyle = '#18181b';
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(0, 128);
+            ctx.lineTo(512, 128);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(128, 0);
+            ctx.lineTo(128, 256);
+            ctx.moveTo(384, 0);
+            ctx.lineTo(384, 256);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(128, 128, 92, -Math.PI / 2, Math.PI / 2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(384, 128, 92, Math.PI / 2, -Math.PI / 2);
+            ctx.stroke();
+
+            return new THREE.CanvasTexture(canvas);
+        }
+
+        const BALL_RADIUS = 0.245;
+        const basketball = new THREE.Mesh(
+            new THREE.SphereGeometry(BALL_RADIUS, 32, 32),
+            new THREE.MeshStandardMaterial({
+                map: createBasketballTexture(),
+                roughness: 0.45,
+                metalness: 0.05
+            })
+        );
+        basketball.castShadow = true;
+        scene.add(basketball);
+
+        // Glowing Court Shadow / Selection Ring beneath Ball
+        const ballRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.34, 0.44, 32),
+            new THREE.MeshBasicMaterial({ color: 0xff6b00, side: THREE.DoubleSide, transparent: true, opacity: 0.8 })
+        );
+        ballRing.rotation.x = -Math.PI / 2;
+        ballRing.position.y = 0.02;
+        scene.add(ballRing);
+
+        // 3D Dotted Trajectory Preview Dots
+        const previewDots = [];
+        const dotGeo = new THREE.SphereGeometry(0.065, 10, 10);
+        for (let i = 0; i < 18; i++) {
+            const dotMat = new THREE.MeshBasicMaterial({
+                color: 0xff8800,
+                transparent: true,
+                opacity: 1 - (i / 18) * 0.85
+            });
+            const dot = new THREE.Mesh(dotGeo, dotMat);
+            dot.visible = false;
+            scene.add(dot);
+            previewDots.push(dot);
+        }
+
+        // ==========================================
+        // 5. SHOOTOUT STATE & SWIPE PHYSICS
+        // ==========================================
+        const SPOTS = {
+            'free-throw': { pos: new THREE.Vector3(0, 1.35, -3.8), points: 2, label: 'FREE THROW LINE' },
+            'top-key': { pos: new THREE.Vector3(0, 1.35, -1.6), points: 3, label: 'TOP OF THE ARC' },
+            'corner-three': { pos: new THREE.Vector3(6.2, 1.35, -7.2), points: 3, label: 'RIGHT CORNER THREE' },
+            'dynamic': { pos: new THREE.Vector3(0, 1.35, -2.5), points: 3, label: 'DYNAMIC DRIFT' }
+        };
+
+        const state = {
+            score: 0,
+            bestScore: 0,
+            streak: 0,
+            timeLeft: 90,
+            spotKey: 'free-throw',
+            anchorPos: SPOTS['free-throw'].pos.clone(),
+            ballPos: SPOTS['free-throw'].pos.clone(),
+            ballVel: new THREE.Vector3(0, 0, 0),
+            ballSpin: new THREE.Vector3(0, 0, 0),
+            phase: 'ready', // 'ready' | 'flying' | 'resetting'
+            shotPoints: 2,
+            touchedRim: false,
+            netRipple: 0,
+            resetTimer: 0
+        };
+
+        // 2D Swipe Ribbon Overlay
+        const swipeCanvas = document.getElementById('swipe-overlay');
+        const swipeCtx = swipeCanvas.getContext('2d');
+        function resizeSwipeCanvas() {
+            swipeCanvas.width = window.innerWidth;
+            swipeCanvas.height = window.innerHeight;
+        }
+        resizeSwipeCanvas();
+
+        const swipe = {
+            active: false,
+            startX: 0,
+            startY: 0,
+            currX: 0,
+            currY: 0,
+            startTime: 0,
+            trail: []
+        };
+
+        function showBanner(text, subtext = '', colorClass = 'text-orange-400') {
+            const slot = document.getElementById('feedback-slot');
+            slot.innerHTML = `
+                <div class="feedback-banner scorebug-glass px-5 py-2 rounded-2xl border border-orange-500/50 text-center shadow-2xl">
+                    <div class="font-sport text-lg sm:text-xl font-extrabold tracking-wider ${colorClass}">${text}</div>
+                    ${subtext ? `<div class="text-[11px] font-semibold text-neutral-200 uppercase tracking-widest">${subtext}</div>` : ''}
+                </div>
+            `;
+        }
+
+        // Compute Launch Velocity from Swipe Vector
+        function computeShotVelocity(dx, dy, durationMs) {
+            // Upward swipe has negative dy
+            const upwardPull = Math.max(40, -dy);
+            const screenH = window.innerHeight;
+            const screenW = window.innerWidth;
+
+            // Normalized pull ratio (ideal sweet spot around 0.28 - 0.42 of screen height)
+            const pullRatio = THREE.MathUtils.clamp(upwardPull / (screenH * 0.36), 0.45, 1.55);
+
+            // Speed bonus for crisp flicks
+            const flickFactor = THREE.MathUtils.clamp(260 / Math.max(durationMs, 90), 0.92, 1.12);
+            const power = pullRatio * flickFactor;
+
+            // Vector from current ball position to hoop center
+            const toHoop = new THREE.Vector3().subVectors(HOOP_POS, state.ballPos);
+            const horizDist = Math.hypot(toHoop.x, toHoop.z);
+
+            // Flight time scales naturally with distance
+            const flightTime = THREE.MathUtils.clamp(0.78 + horizDist * 0.042, 0.85, 1.25);
+            const gravity = 13.8;
+
+            // Aim lateral offset based on horizontal swipe dx
+            const lateralAim = (dx / screenW) * (horizDist * 1.45);
+
+            // Perpendicular horizontal vector relative to hoop direction
+            const forwardDir = new THREE.Vector3(toHoop.x, 0, toHoop.z).normalize();
+            const rightDir = new THREE.Vector3(-forwardDir.z, 0, forwardDir.x);
+
+            const targetPoint = HOOP_POS.clone().addScaledVector(rightDir, lateralAim);
+            // Scale forward distance by swipe power (1.0 lands right on rim)
+            const effectiveDist = horizDist * power;
+            const landingPoint = new THREE.Vector3(
+                state.ballPos.x + forwardDir.x * effectiveDist + rightDir.x * lateralAim,
+                HOOP_POS.y,
+                state.ballPos.z + forwardDir.z * effectiveDist + rightDir.z * lateralAim
+            );
+
+            const vx = (landingPoint.x - state.ballPos.x) / flightTime;
+            const vz = (landingPoint.z - state.ballPos.z) / flightTime;
+            const vy = (targetPoint.y - state.ballPos.y + 0.5 * gravity * flightTime * flightTime) / flightTime;
+
+            return new THREE.Vector3(vx, vy, vz);
+        }
+
+        function updateTrajectoryPreview(vel) {
+            const gravity = 13.8;
+            for (let i = 0; i < previewDots.length; i++) {
+                const t = (i + 1) * 0.045;
+                const dot = previewDots[i];
+                dot.visible = true;
+                dot.position.set(
+                    state.ballPos.x + vel.x * t,
+                    state.ballPos.y + vel.y * t - 0.5 * gravity * t * t,
+                    state.ballPos.z + vel.z * t
+                );
+            }
+        }
+
+        function hideTrajectoryPreview() {
+            previewDots.forEach(d => d.visible = false);
+        }
+
+        // Pointer Events for Swipe-to-Shoot
+        container.addEventListener('pointerdown', (e) => {
+            if (document.getElementById('start-overlay').style.display !== 'none') return;
+            if (state.phase !== 'ready') return;
+
+            swipe.active = true;
+            swipe.startX = e.clientX;
+            swipe.startY = e.clientY;
+            swipe.currX = e.clientX;
+            swipe.currY = e.clientY;
+            swipe.startTime = performance.now();
+            swipe.trail = [{ x: e.clientX, y: e.clientY }];
+
+            document.getElementById('swipe-prompt').style.opacity = '0';
+        });
+
+        window.addEventListener('pointermove', (e) => {
+            if (!swipe.active || state.phase !== 'ready') return;
+            swipe.currX = e.clientX;
+            swipe.currY = e.clientY;
+            swipe.trail.push({ x: e.clientX, y: e.clientY });
+            if (swipe.trail.length > 16) swipe.trail.shift();
+
+            const dx = swipe.currX - swipe.startX;
+            const dy = swipe.currY - swipe.startY;
+            if (dy < -25) {
+                const previewVel = computeShotVelocity(dx, dy, 220);
+                updateTrajectoryPreview(previewVel);
+            } else {
+                hideTrajectoryPreview();
+            }
+        });
+
+        window.addEventListener('pointerup', (e) => {
+            if (!swipe.active) return;
+            swipe.active = false;
+            swipe.trail = [];
+            hideTrajectoryPreview();
+
+            if (state.phase !== 'ready') return;
+
+            const dx = e.clientX - swipe.startX;
+            const dy = e.clientY - swipe.startY;
+            const duration = performance.now() - swipe.startTime;
+
+            // Require a deliberate upward swipe
+            if (dy < -35) {
+                const launchVel = computeShotVelocity(dx, dy, duration);
+                state.ballVel.copy(launchVel);
+                state.ballSpin.set(-11, 0, -dx * 0.015);
+                state.phase = 'flying';
+                state.touchedRim = false;
+                state.resetTimer = 2.8;
+                arenaAudio.playWhoosh();
+            }
+        });
+
+        // Spot Selector Buttons
+        document.querySelectorAll('.spot-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.spot-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+
+                const spotKey = btn.dataset.spot;
+                state.spotKey = spotKey;
+                const spot = SPOTS[spotKey];
+                state.anchorPos.copy(spot.pos);
+                state.shotPoints = spot.points;
+                resetBallToSpot();
+                showBanner(spot.label, `${spot.points} POINT ZONE`, 'text-amber-400');
+            });
+        });
+
+        function resetBallToSpot() {
+            state.phase = 'ready';
+            if (state.spotKey === 'dynamic') {
+                const randX = (Math.random() - 0.5) * 9.5;
+                const randZ = -2.2 - Math.random() * 4.2;
+                state.anchorPos.set(randX, 1.35, randZ);
+                const dist = Math.hypot(randX, randZ - HOOP_POS.z);
+                state.shotPoints = dist > 6.8 ? 3 : 2;
+            }
+            state.ballPos.copy(state.anchorPos);
+            state.ballVel.set(0, 0, 0);
+            state.ballSpin.set(0, 0, 0);
+        }
+
+        // Reset Round Button
+        document.getElementById('btn-reset-round').addEventListener('click', () => {
+            state.score = 0;
+            state.streak = 0;
+            state.timeLeft = 90;
+            document.getElementById('home-score').textContent = '00';
+            document.getElementById('streak-count').textContent = '0x';
+            resetBallToSpot();
+            showBanner('SHOOTOUT RESET', 'FRESH 90 SECONDS', 'text-orange-400');
+        });
+
+        // Audio & Start Overlay Controls
+        document.getElementById('btn-audio').addEventListener('click', () => arenaAudio.toggle());
+        document.getElementById('btn-start-match').addEventListener('click', async () => {
+            document.getElementById('start-overlay').style.display = 'none';
+            await arenaAudio.start();
+            showBanner('SWIPE TO SHOOT!', 'BUILD YOUR STREAK', 'text-orange-400');
+        });
+
+        // ==========================================
+        // 6. MAIN SIMULATION & RENDER LOOP
+        // ==========================================
+        const clock = new THREE.Clock();
+        const camPosTarget = new THREE.Vector3();
+        const camLookTarget = new THREE.Vector3();
+
+        function drawSwipeRibbon() {
+            swipeCtx.clearRect(0, 0, swipeCanvas.width, swipeCanvas.height);
+            if (!swipe.active || swipe.trail.length < 2) return;
+
+            for (let i = 1; i < swipe.trail.length; i++) {
+                const p0 = swipe.trail[i - 1];
+                const p1 = swipe.trail[i];
+                const ratio = i / swipe.trail.length;
+
+                swipeCtx.beginPath();
+                swipeCtx.moveTo(p0.x, p0.y);
+                swipeCtx.lineTo(p1.x, p1.y);
+                swipeCtx.strokeStyle = `rgba(255, ${Math.round(100 + ratio * 100)}, 0, ${ratio * 0.85})`;
+                swipeCtx.lineWidth = ratio * 12;
+                swipeCtx.lineCap = 'round';
+                swipeCtx.stroke();
+            }
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const elapsed = clock.getElapsedTime();
+
+            drawSwipeRibbon();
+
+            // Arcade Countdown Timer
+            if (document.getElementById('start-overlay').style.display === 'none') {
+                state.timeLeft -= dt;
+                if (state.timeLeft <= 0) {
+                    state.timeLeft = 90;
+                    showBanner('TIME UP! NEW ROUND', `FINAL SCORE: ${state.score}`, 'text-amber-400');
+                    state.score = 0;
+                    state.streak = 0;
+                    document.getElementById('home-score').textContent = '00';
+                    document.getElementById('streak-count').textContent = '0x';
+                }
+                const mins = Math.floor(state.timeLeft / 60);
+                const secs = Math.floor(state.timeLeft % 60);
+                document.getElementById('game-clock').textContent =
+                    `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+            }
+
+            // Ball State Logic
+            if (state.phase === 'ready') {
+                // Gentle floating hover at shooting spot
+                const hoverOffset = Math.sin(elapsed * 4.5) * 0.06;
+                basketball.position.set(
+                    state.ballPos.x,
+                    state.ballPos.y + hoverOffset,
+                    state.ballPos.z
+                );
+                basketball.rotation.y += dt * 0.8;
+                ballRing.position.set(state.ballPos.x, 0.02, state.ballPos.z);
+                const pulse = 1 + Math.sin(elapsed * 5) * 0.08;
+                ballRing.scale.set(pulse, pulse, 1);
+            } else if (state.phase === 'flying') {
+                const prevPos = state.ballPos.clone();
+                const gravity = 13.8;
+
+                state.ballPos.addScaledVector(state.ballVel, dt);
+                state.ballVel.y -= gravity * dt;
+
+                basketball.position.copy(state.ballPos);
+                basketball.rotation.x += state.ballSpin.x * dt;
+                basketball.rotation.z += state.ballSpin.z * dt;
+                ballRing.position.set(state.ballPos.x, 0.02, state.ballPos.z);
+
+                // 1. Backboard Collision Check (z = -10.07)
+                if (
+                    state.ballPos.z - BALL_RADIUS <= -10.07 &&
+                    prevPos.z - BALL_RADIUS > -10.07 &&
+                    Math.abs(state.ballPos.x) < 1.08 &&
+                    state.ballPos.y > 2.75 &&
+                    state.ballPos.y < 4.12
+                ) {
+                    state.ballPos.z = -10.07 + BALL_RADIUS;
+                    state.ballVel.z = Math.abs(state.ballVel.z) * 0.58;
+                    state.ballVel.x *= 0.85;
+                    state.touchedRim = true;
+                    arenaAudio.playRimClank();
+                }
+
+                // 2. Rim Torus Collision Check
+                const dxRim = state.ballPos.x - HOOP_POS.x;
+                const dzRim = state.ballPos.z - HOOP_POS.z;
+                const horizRimDist = Math.hypot(dxRim, dzRim);
+                const dyRim = state.ballPos.y - HOOP_POS.y;
+
+                if (Math.abs(dyRim) < BALL_RADIUS + 0.04 && Math.abs(horizRimDist - RIM_RADIUS) < BALL_RADIUS * 0.72) {
+                    const radialOut = new THREE.Vector3(dxRim, dyRim, dzRim).normalize();
+                    state.ballVel.reflect(radialOut).multiplyScalar(0.55);
+                    state.ballPos.addScaledVector(radialOut, 0.06);
+                    state.touchedRim = true;
+                    arenaAudio.playRimClank();
+                }
+
+                // 3. Score Detection (Ball crosses downward through Rim Plane inside Radius)
+                if (prevPos.y >= HOOP_POS.y && state.ballPos.y < HOOP_POS.y && horizRimDist < RIM_RADIUS - 0.06) {
+                    state.streak += 1;
+                    const isSwish = !state.touchedRim;
+                    const streakBonus = state.streak >= 3 ? 1 : 0;
+                    const earned = state.shotPoints + streakBonus;
+
+                    state.score += earned;
+                    if (state.score > state.bestScore) {
+                        state.bestScore = state.score;
+                        document.getElementById('best-score').textContent = String(state.bestScore).padStart(2, '0');
+                    }
+
+                    document.getElementById('home-score').textContent = String(state.score).padStart(2, '0');
+                    document.getElementById('streak-count').textContent = `${state.streak}x`;
+
+                    state.netRipple = 1.0;
+                    arenaAudio.playSwish();
+
+                    showBanner(
+                        isSwish ? `PURE SWISH! +${earned}` : `BUCKET! +${earned}`,
+                        state.streak >= 3 ? `ON FIRE • ${state.streak}X STREAK` : `${state.streak} IN A ROW`,
+                        isSwish ? 'text-emerald-400' : 'text-amber-400'
+                    );
+
+                    // Slow ball down through the nylon net
+                    state.ballVel.x *= 0.18;
+                    state.ballVel.z *= 0.18;
+                    state.phase = 'resetting';
+                    state.resetTimer = 0.85;
+                }
+
+                // 4. Floor Bounce Check
+                if (state.ballPos.y <= BALL_RADIUS) {
+                    state.ballPos.y = BALL_RADIUS;
+                    if (Math.abs(state.ballVel.y) > 1.2) {
+                        state.ballVel.y = Math.abs(state.ballVel.y) * 0.55;
+                        state.ballVel.x *= 0.75;
+                        state.ballVel.z *= 0.75;
+                        arenaAudio.playBounce();
+                    }
+                    // Missed shot resets streak
+                    if (state.phase === 'flying') {
+                        if (state.streak > 0) {
+                            showBanner('STREAK ENDED', 'SWIPE AGAIN TO RELOAD', 'text-orange-400');
+                        }
+                        state.streak = 0;
+                        document.getElementById('streak-count').textContent = '0x';
+                        state.phase = 'resetting';
+                        state.resetTimer = 0.65;
+                    }
+                }
+
+                state.resetTimer -= dt;
+                if (state.resetTimer <= 0) {
+                    resetBallToSpot();
+                }
+            } else if (state.phase === 'resetting') {
+                // Continue dropping ball cleanly after score/miss before resetting
+                state.ballPos.addScaledVector(state.ballVel, dt);
+                state.ballVel.y -= 13.8 * dt;
+                if (state.ballPos.y <= BALL_RADIUS) {
+                    state.ballPos.y = BALL_RADIUS;
+                    state.ballVel.y = Math.abs(state.ballVel.y) * 0.45;
+                }
+                basketball.position.copy(state.ballPos);
+                ballRing.position.set(state.ballPos.x, 0.02, state.ballPos.z);
+
+                state.resetTimer -= dt;
+                if (state.resetTimer <= 0) {
+                    resetBallToSpot();
+                }
+            }
+
+            // Net Swish Ripple Animation
+            if (state.netRipple > 0 && netMesh) {
+                state.netRipple = Math.max(0, state.netRipple - dt * 2.4);
+                const flare = 1 + Math.sin(state.netRipple * Math.PI) * 0.35;
+                netMesh.scale.set(flare, 1 - state.netRipple * 0.16, flare);
+            }
+
+            // Dynamic Camera Positioned Behind the Ball Looking at the Hoop
+            const toHoopDir = new THREE.Vector3(
+                HOOP_POS.x - state.anchorPos.x,
+                0,
+                HOOP_POS.z - state.anchorPos.z
+            ).normalize();
+
+            camPosTarget.set(
+                state.anchorPos.x - toHoopDir.x * 4.6,
+                2.85,
+                state.anchorPos.z - toHoopDir.z * 4.6
+            );
+
+            camLookTarget.set(
+                THREE.MathUtils.lerp(state.anchorPos.x, HOOP_POS.x, 0.72),
+                2.25,
+                THREE.MathUtils.lerp(state.anchorPos.z, HOOP_POS.z, 0.72)
+            );
+
+            camera.position.lerp(camPosTarget, 6 * dt);
+            camera.lookAt(camLookTarget);
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            resizeSwipeCanvas();
+        });
+
+        window.onload = function() {
+            animate();
+        };
+    </script>
+</body>
+</html>
